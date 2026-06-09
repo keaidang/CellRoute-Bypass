@@ -140,14 +140,22 @@ apply_rules() {
     iptables -t nat -D POSTROUTING -o "$CELL_NIC" -j MASQUERADE 2>/dev/null
     iptables -D FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT 2>/dev/null
     iptables -D FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null
+    iptables -D FORWARD -i "$WIFI_NIC" -j gateway_FORWARD 2>/dev/null
+    iptables -F gateway_FORWARD 2>/dev/null
+    iptables -X gateway_FORWARD 2>/dev/null
 
-    iptables -t nat -A POSTROUTING -o "$CELL_NIC" -j MASQUERADE
-    iptables -A FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT
-    iptables -A FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT
+    iptables -N gateway_FORWARD 2>/dev/null
+    iptables -I FORWARD 1 -i "$WIFI_NIC" -j gateway_FORWARD
+    iptables -t nat -I POSTROUTING 1 -o "$CELL_NIC" -j MASQUERADE
+    iptables -I FORWARD 2 -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT
+    iptables -I FORWARD 3 -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT
 
     # 5. 注入策略路由 ip rule (先清理，防止重复注入)
     ip rule del from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID" 2>/dev/null
     ip rule add from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID"
+    # 新增：允许回程流量和局域网间转发流量使用 Wi-Fi 路由表，避免被 Android 默认的 unreachable (pref 32000) 规则拦截
+    ip rule del to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1)) 2>/dev/null
+    ip rule add to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1))
 
     log_msg "转发规则及路由策略注入完毕！"
 }
@@ -164,12 +172,20 @@ clean_rules() {
     iptables -t nat -D POSTROUTING -o "$CELL_NIC" -j MASQUERADE 2>/dev/null
     iptables -D FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT 2>/dev/null
     iptables -D FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null
+    iptables -D FORWARD -i "$WIFI_NIC" -j gateway_FORWARD 2>/dev/null
+    iptables -F gateway_FORWARD 2>/dev/null
+    iptables -X gateway_FORWARD 2>/dev/null
 
     # 删除策略路由 rule
     while ip rule show | grep -q "from $SUBNET lookup $TABLE_ID"; do
         ip rule del from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID" 2>/dev/null
     done
     ip rule del from "$SUBNET" table "$TABLE_ID" 2>/dev/null
+
+    while ip rule show | grep -q "to $SUBNET lookup $WIFI_NIC"; do
+        ip rule del to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1)) 2>/dev/null
+    done
+    ip rule del to "$SUBNET" table "$WIFI_NIC" 2>/dev/null
 
     # 恢复系统原始网络设置
     if [ -f "$ORIG_SETTINGS_FILE" ]; then
@@ -210,7 +226,13 @@ run_watchdog() {
         if ! iptables -t nat -C POSTROUTING -o "$CELL_NIC" -j MASQUERADE >/dev/null 2>&1; then
             log_msg "检测到 iptables nat 规则 ($CELL_NIC) 丢失，重新注入..."
             iptables -t nat -D POSTROUTING -o "$CELL_NIC" -j MASQUERADE 2>/dev/null
-            iptables -t nat -A POSTROUTING -o "$CELL_NIC" -j MASQUERADE
+            iptables -t nat -I POSTROUTING 1 -o "$CELL_NIC" -j MASQUERADE
+        fi
+
+        if ! iptables -C FORWARD -i "$WIFI_NIC" -j gateway_FORWARD >/dev/null 2>&1; then
+            iptables -D FORWARD -i "$WIFI_NIC" -j gateway_FORWARD 2>/dev/null
+            iptables -N gateway_FORWARD 2>/dev/null
+            iptables -I FORWARD 1 -i "$WIFI_NIC" -j gateway_FORWARD
         fi
 
         if ! iptables -C FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT >/dev/null 2>&1; then
@@ -218,8 +240,8 @@ run_watchdog() {
             iptables -D FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT 2>/dev/null
             iptables -D FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null
             
-            iptables -A FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT
-            iptables -A FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT
+            iptables -I FORWARD 2 -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT
+            iptables -I FORWARD 3 -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT
         fi
 
         # 3. 检查 ip rule 策略路由
@@ -227,6 +249,12 @@ run_watchdog() {
             log_msg "检测到 ip rule 策略路由 ($SUBNET -> Table $TABLE_ID) 丢失，重新注入..."
             ip rule del from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID" 2>/dev/null
             ip rule add from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID"
+        fi
+
+        if ! ip rule show | grep -q "to $SUBNET lookup $WIFI_NIC"; then
+            log_msg "检测到 ip rule 目的路由 (to $SUBNET -> Table $WIFI_NIC) 丢失，重新注入..."
+            ip rule del to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1)) 2>/dev/null
+            ip rule add to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1))
         fi
 
         sleep 5
@@ -297,7 +325,26 @@ case "$1" in
         
         # 统计活动局域网客户端
         echo "--- 活动内网客户端 ---"
-        local clients=$(ip neigh show dev "$WIFI_NIC" 2>/dev/null | grep -E "REACHABLE|DELAY|STALE" | awk '{print $1}' | grep '\.' | sort -u)
+        # 确保统计链挂载
+        iptables -N gateway_FORWARD 2>/dev/null
+        if ! iptables -C FORWARD -i "$WIFI_NIC" -j gateway_FORWARD >/dev/null 2>&1; then
+            iptables -I FORWARD 1 -i "$WIFI_NIC" -j gateway_FORWARD
+        fi
+        
+        # 动态添加发现的 IP 到统计链
+        local raw_ips=$(ip neigh show dev "$WIFI_NIC" 2>/dev/null | awk '{print $1}' | grep '\.' | sort -u)
+        for ip in $raw_ips; do
+            [ -z "$ip" ] && continue
+            if ! iptables -C gateway_FORWARD -s "$ip" -j RETURN >/dev/null 2>&1; then
+                iptables -A gateway_FORWARD -s "$ip" -j RETURN
+            fi
+        done
+
+        # 筛选出有实际转发流量 (数据包包数 > 0) 的 IP 地址
+        local clients=$(iptables -vnL gateway_FORWARD 2>/dev/null | tail -n +3 | awk '$1 > 0 {print $8}' | grep -v "0.0.0.0" | sort -u)
+        # 重置统计链计数器，以便下一次能准确统计出在这期间活跃的设备
+        iptables -Z gateway_FORWARD >/dev/null 2>&1
+
         if [ -z "$clients" ]; then
             echo "无活动连接设备"
         else
@@ -317,8 +364,26 @@ case "$1" in
             daemon_pid=$(cat "$DAEMON_PID_FILE")
         fi
 
-        # 获取活动客户端列表 (仅包含有 IPv4 地址 of the 活跃邻居)
-        local clients=$(ip neigh show dev "$WIFI_NIC" 2>/dev/null | grep -E "REACHABLE|DELAY|STALE" | awk '{print $1}' | grep '\.' | sort -u)
+        # 获取活动客户端列表 (仅包含有实际转发流量的 IPv4 客户端)
+        iptables -N gateway_FORWARD 2>/dev/null
+        if ! iptables -C FORWARD -i "$WIFI_NIC" -j gateway_FORWARD >/dev/null 2>&1; then
+            iptables -I FORWARD 1 -i "$WIFI_NIC" -j gateway_FORWARD
+        fi
+
+        # 动态将邻居 IP 写入统计链
+        local raw_ips=$(ip neigh show dev "$WIFI_NIC" 2>/dev/null | awk '{print $1}' | grep '\.' | sort -u)
+        for ip in $raw_ips; do
+            [ -z "$ip" ] && continue
+            if ! iptables -C gateway_FORWARD -s "$ip" -j RETURN >/dev/null 2>&1; then
+                iptables -A gateway_FORWARD -s "$ip" -j RETURN
+            fi
+        done
+
+        # 筛选出包数 > 0 的 IP
+        local clients=$(iptables -vnL gateway_FORWARD 2>/dev/null | tail -n +3 | awk '$1 > 0 {print $8}' | grep -v "0.0.0.0" | sort -u)
+        # 重置统计链计数器，以便下一次能准确统计出在这期间活跃的设备
+        iptables -Z gateway_FORWARD >/dev/null 2>&1
+
         local client_count=0
         local clients_json=""
         if [ ! -z "$clients" ]; then
