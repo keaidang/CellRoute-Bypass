@@ -5,10 +5,23 @@
 # 适用系统: Android (已 Root, 支持 HyperOS 3.0 / Android 15+)
 # ==============================================================================
 
-# 配置变量
+# 核心配置文件路径
+CONFIG_FILE="/data/local/tmp/gateway.conf"
+ORIG_SETTINGS_FILE="/data/local/tmp/gateway_orig_settings.conf"
 DAEMON_PID_FILE="/data/local/tmp/gateway_daemon.pid"
 LOG_FILE="/data/local/tmp/gateway.log"
 PREF_ID=500
+
+# 默认设置参数 (可通过 Web UI 更改写入 config 文件)
+FORCE_MOBILE_DATA_ALWAYS_ON=1
+DISABLE_CAPTIVE_PORTAL=1
+WIFI_NIC_OVERRIDE=""
+CELL_NIC_OVERRIDE=""
+TABLE_ID_OVERRIDE=""
+SUBNET_OVERRIDE=""
+
+# 加载用户持久化配置 (如果存在)
+[ -f "$CONFIG_FILE" ] && . "$CONFIG_FILE"
 
 log_msg() {
     local time_str=$(date "+%Y-%m-%d %H:%M:%S")
@@ -16,36 +29,50 @@ log_msg() {
     echo "$1"
 }
 
-# 动态获取活动的网卡及参数
+# 动态获取/用户指定活动的网卡及网络参数
 detect_network() {
-    # 1. 强开移动数据网络（双网共存）
-    settings put global mobile_data_always_on 1 >/dev/null 2>&1
-
-    # 2. 识别 Wi-Fi 网卡
-    # 动态抓取活动 Wi-Fi 网卡名称（通常是 wlan0，AP模式下可能是 ap0）
-    WIFI_NIC=$(ip -4 route show | grep -E "wlan|ap" | awk '{print $5}' | head -n 1)
-    [ -z "$WIFI_NIC" ] && WIFI_NIC="wlan0"
-
-    # 获取 Wi-Fi 网段 IP 和掩码（如 192.168.31.100/24）
-    WIFI_IP_INFO=$(ip -4 addr show dev "$WIFI_NIC" 2>/dev/null | grep "inet" | head -n 1 | awk '{print $2}')
-    
-    if [ ! -z "$WIFI_IP_INFO" ]; then
-        # 提取 Wi-Fi 分配的 IP
-        WIFI_IP=$(echo "$WIFI_IP_INFO" | cut -d'/' -f1)
-        # 提取掩码位并计算局域网段
-        MASK_PART=$(echo "$WIFI_IP_INFO" | cut -d'/' -f2)
-        SUBNET=$(echo "$WIFI_IP" | cut -d'.' -f1-3)".0/$MASK_PART"
+    # 1. 识别 Wi-Fi 网卡
+    if [ ! -z "$WIFI_NIC_OVERRIDE" ]; then
+        WIFI_NIC="$WIFI_NIC_OVERRIDE"
     else
-        WIFI_IP=""
-        SUBNET="192.168.0.0/16" # 默认回退值
+        WIFI_NIC=$(ip -4 addr show | grep -E "wlan|ap" | grep "inet" | awk '{print $NF}' | head -n 1)
+        if [ -z "$WIFI_NIC" ]; then
+            WIFI_NIC=$(ip -4 route show | grep -E "wlan|ap" | grep -v "kernel" | awk '{print $3}' | head -n 1)
+        fi
+        [ -z "$WIFI_NIC" ] && WIFI_NIC="wlan0"
+    fi
+
+    # 获取 Wi-Fi 网段 IP
+    WIFI_IP=$(ip -4 addr show dev "$WIFI_NIC" 2>/dev/null | grep "inet" | head -n 1 | awk '{print $2}' | cut -d'/' -f1)
+
+    # 2. 识别 Wi-Fi 局域网段
+    if [ ! -z "$SUBNET_OVERRIDE" ]; then
+        SUBNET="$SUBNET_OVERRIDE"
+    else
+        WIFI_IP_INFO=$(ip -4 addr show dev "$WIFI_NIC" 2>/dev/null | grep "inet" | head -n 1 | awk '{print $2}')
+        if [ ! -z "$WIFI_IP_INFO" ]; then
+            MASK_PART=$(echo "$WIFI_IP_INFO" | cut -d'/' -f2)
+            if [ ! -z "$WIFI_IP" ]; then
+                SUBNET=$(echo "$WIFI_IP" | cut -d'.' -f1-3)".0/$MASK_PART"
+            else
+                SUBNET="192.168.0.0/16"
+            fi
+        else
+            SUBNET="192.168.0.0/16" # 默认回退值
+        fi
     fi
 
     # 3. 识别 5G 移动网卡
-    # 寻找非 Wi-Fi、非本地环回的活动出口网卡
-    CELL_NIC=$(ip -4 route show | grep -v "$WIFI_NIC" | grep -v "lo" | awk '/default dev/{print $5}' | head -n 1)
-    if [ -z "$CELL_NIC" ]; then
-        # 备用方法：根据网卡命名规范匹配
-        CELL_NIC=$(ip link show | grep -E "rmnet|ccmni|usb" | grep "UP" | awk '{print $2}' | cut -d':' -f1 | head -n 1)
+    if [ ! -z "$CELL_NIC_OVERRIDE" ]; then
+        CELL_NIC="$CELL_NIC_OVERRIDE"
+    else
+        CELL_NIC=$(ip -4 addr show | grep -E "rmnet|ccmni|usb" | grep "inet" | awk '{print $NF}' | cut -d'@' -f1 | head -n 1)
+        if [ -z "$CELL_NIC" ]; then
+            CELL_NIC=$(ip -4 route show | grep -v "$WIFI_NIC" | grep -v "lo" | awk '/default dev/{print $5}' | head -n 1)
+        fi
+        if [ -z "$CELL_NIC" ]; then
+            CELL_NIC=$(ip link show | grep -E "rmnet|ccmni|usb" | grep "UP" | awk '{print $2}' | cut -d':' -f1 | cut -d'@' -f1 | head -n 1)
+        fi
     fi
     [ -z "$CELL_NIC" ] && CELL_NIC="rmnet_data0" # 默认回退值
 
@@ -53,13 +80,15 @@ detect_network() {
     CELL_IP=$(ip -4 addr show dev "$CELL_NIC" 2>/dev/null | grep "inet" | head -n 1 | awk '{print $2}' | cut -d'/' -f1)
 
     # 4. 获取 5G 路由表 ID
-    # 寻找包含 5G 网卡默认路由的路由表
-    TABLE_ID=$(ip route show table all | grep "default dev $CELL_NIC" | grep -oE "table [0-9]+" | awk '{print $2}' | head -n 1)
-    if [ -z "$TABLE_ID" ]; then
-        # 备用方法：寻找任何引用了 5G 网卡的路由表
-        TABLE_ID=$(ip route show table all | grep "$CELL_NIC" | grep -oE "table [0-9]+" | awk '{print $2}' | head -n 1)
+    if [ ! -z "$TABLE_ID_OVERRIDE" ]; then
+        TABLE_ID="$TABLE_ID_OVERRIDE"
+    else
+        TABLE_ID=$(ip route show table all | grep "default" | grep "dev $CELL_NIC" | grep -oE "table [a-zA-Z0-9_-]+" | awk '{print $2}' | head -n 1)
+        if [ -z "$TABLE_ID" ]; then
+            TABLE_ID=$(ip route show table all | grep "$CELL_NIC" | grep -oE "table [a-zA-Z0-9_-]+" | awk '{print $2}' | head -n 1)
+        fi
+        [ -z "$TABLE_ID" ] && TABLE_ID="$CELL_NIC"
     fi
-    [ -z "$TABLE_ID" ] && TABLE_ID="1008" # 默认回退值
 }
 
 # 开启内核转发与防火墙配置
@@ -72,10 +101,42 @@ apply_rules() {
     log_msg "蜂窝数据卡: $CELL_NIC (IP: $CELL_IP)"
     log_msg "蜂窝路由表 ID: $TABLE_ID"
 
-    # 开启 IPv4 内核转发
+    # 1. 备份系统原始网络设置，以便退出时还原 (防止覆盖真正的原始值)
+    if [ ! -f "$ORIG_SETTINGS_FILE" ]; then
+        local orig_always_on=$(settings get global mobile_data_always_on)
+        local orig_mobile_data=$(settings get global mobile_data)
+        local orig_cp_mode=$(settings get global captive_portal_mode)
+        local orig_cp_enabled=$(settings get global captive_portal_detection_enabled)
+        
+        [ "$orig_always_on" = "null" ] && orig_always_on="0"
+        [ "$orig_mobile_data" = "null" ] && orig_mobile_data="1"
+        [ "$orig_cp_mode" = "null" ] && orig_cp_mode="1"
+        [ "$orig_cp_enabled" = "null" ] && orig_cp_enabled="1"
+
+        echo "ORIG_ALWAYS_ON=$orig_always_on" > "$ORIG_SETTINGS_FILE"
+        echo "ORIG_MOBILE_DATA=$orig_mobile_data" >> "$ORIG_SETTINGS_FILE"
+        echo "ORIG_CP_MODE=$orig_cp_mode" >> "$ORIG_SETTINGS_FILE"
+        echo "ORIG_CP_ENABLED=$orig_cp_enabled" >> "$ORIG_SETTINGS_FILE"
+        log_msg "已备份系统原始网络配置。"
+    fi
+
+    # 2. 根据用户配置强开双网共存及强制关闭 Captive Portal 检测 (确保连上未登录的 Wi-Fi 不断开)
+    if [ "$FORCE_MOBILE_DATA_ALWAYS_ON" = "1" ]; then
+        log_msg "强制启用双网并发 (总是保持数据连通)"
+        settings put global mobile_data_always_on 1 >/dev/null 2>&1
+        settings put global mobile_data 1 >/dev/null 2>&1
+    fi
+    
+    if [ "$DISABLE_CAPTIVE_PORTAL" = "1" ]; then
+        log_msg "禁用 Captive Portal 强制门户检测 (防止 WiFi 因为未登录断连)"
+        settings put global captive_portal_mode 0 >/dev/null 2>&1
+        settings put global captive_portal_detection_enabled 0 >/dev/null 2>&1
+    fi
+
+    # 3. 开启 IPv4 内核转发
     echo 1 > /proc/sys/net/ipv4/ip_forward
 
-    # 注入 iptables 规则 (先清理，防止重复注入)
+    # 4. 注入 iptables 规则 (先清理，防止重复注入)
     iptables -t nat -D POSTROUTING -o "$CELL_NIC" -j MASQUERADE 2>/dev/null
     iptables -D FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT 2>/dev/null
     iptables -D FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null
@@ -84,14 +145,14 @@ apply_rules() {
     iptables -A FORWARD -i "$WIFI_NIC" -o "$CELL_NIC" -j ACCEPT
     iptables -A FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT
 
-    # 注入策略路由 ip rule (先清理，防止重复注入)
+    # 5. 注入策略路由 ip rule (先清理，防止重复注入)
     ip rule del from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID" 2>/dev/null
     ip rule add from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID"
 
-    log_msg "转发规则注入完毕！"
+    log_msg "转发规则及路由策略注入完毕！"
 }
 
-# 清理防火墙与路由规则
+# 清理防火墙与路由规则并还原配置
 clean_rules() {
     detect_network
     log_msg "--- 开始清理透明网关规则 ---"
@@ -105,15 +166,23 @@ clean_rules() {
     iptables -D FORWARD -i "$CELL_NIC" -o "$WIFI_NIC" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null
 
     # 删除策略路由 rule
-    # 循环删除所有匹配前缀和路由表的规则，直到删净
     while ip rule show | grep -q "from $SUBNET lookup $TABLE_ID"; do
         ip rule del from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID" 2>/dev/null
     done
-    
-    # 兼容没有指定 pref 时的备份清理
     ip rule del from "$SUBNET" table "$TABLE_ID" 2>/dev/null
 
-    log_msg "规则清理完毕，系统网络已恢复默认状态。"
+    # 恢复系统原始网络设置
+    if [ -f "$ORIG_SETTINGS_FILE" ]; then
+        . "$ORIG_SETTINGS_FILE"
+        log_msg "还原原始系统网络配置: 总是激活数据=$ORIG_ALWAYS_ON, 数据开关=$ORIG_MOBILE_DATA, 门户检测模式=$ORIG_CP_MODE, 检测使能=$ORIG_CP_ENABLED"
+        settings put global mobile_data_always_on "$ORIG_ALWAYS_ON" >/dev/null 2>&1
+        settings put global mobile_data "$ORIG_MOBILE_DATA" >/dev/null 2>&1
+        settings put global captive_portal_mode "$ORIG_CP_MODE" >/dev/null 2>&1
+        settings put global captive_portal_detection_enabled "$ORIG_CP_ENABLED" >/dev/null 2>&1
+        rm -f "$ORIG_SETTINGS_FILE"
+    fi
+
+    log_msg "规则清理与系统设置还原完毕，网络已恢复默认状态。"
 }
 
 # 守护进程：防止 netd 重置规则（支持动态接口适配）
@@ -186,8 +255,8 @@ case "$1" in
         # 配置并注入规则
         apply_rules
 
-        # 启动后台守护进程 (改用无参数调用，依赖内部动态检测)
-        sh "$0" watchdog >> "$LOG_FILE" 2>&1 &
+        # 启动后台守护进程 (通过 trap 忽略 HUP，通过 exec 保持 PID 一致)
+        (trap '' HUP; exec sh "$0" watchdog < /dev/null >> "$LOG_FILE" 2>&1) &
         echo $! > "$DAEMON_PID_FILE"
         echo "透明网关启动成功！守护进程 PID: $(cat $DAEMON_PID_FILE)"
         ;;
@@ -228,7 +297,7 @@ case "$1" in
         
         # 统计活动局域网客户端（扫描 ARP 缓存中处于 REACHABLE/DELAY 状态的 IP，排除本地）
         echo "--- 活动内网客户端 ---"
-        local clients=$(ip neigh show dev "$WIFI_NIC" | grep -E "REACHABLE|DELAY|STALE" | awk '{print $1}')
+        local clients=$(ip neigh show dev "$WIFI_NIC" 2>/dev/null | grep -E "REACHABLE|DELAY|STALE" | awk '{print $1}' | grep '\.' | sort -u)
         if [ -z "$clients" ]; then
             echo "无活动连接设备"
         else
@@ -237,7 +306,7 @@ case "$1" in
         ;;
 
     status_json)
-        # 专为 Web UI CGI 接口输出的 JSON 格式
+        # 专为 Web UI CGI 接口输出 of the JSON 格式
         detect_network
         
         # 判断守护进程状态
@@ -248,8 +317,22 @@ case "$1" in
             daemon_pid=$(cat "$DAEMON_PID_FILE")
         fi
 
-        # 获取活动客户端数
-        local client_count=$(ip neigh show dev "$WIFI_NIC" | grep -E "REACHABLE|DELAY|STALE" | wc -l)
+        # 获取活动客户端列表 (仅包含有 IPv4 地址 of the 活跃邻居)
+        local clients=$(ip neigh show dev "$WIFI_NIC" 2>/dev/null | grep -E "REACHABLE|DELAY|STALE" | awk '{print $1}' | grep '\.' | sort -u)
+        local client_count=0
+        local clients_json=""
+        if [ ! -z "$clients" ]; then
+            for ip in $clients; do
+                [ -z "$ip" ] && continue
+                client_count=$((client_count + 1))
+                if [ -z "$clients_json" ]; then
+                    clients_json="\"$ip\""
+                else
+                    clients_json="$clients_json, \"$ip\""
+                fi
+            done
+        fi
+
         local ip_forward_val=$(cat /proc/sys/net/ipv4/ip_forward)
 
         # 检查规则是否配置正确
@@ -258,9 +341,6 @@ case "$1" in
             rule_ok="true"
         fi
 
-        # 获取系统负载与时间
-        local uptime_str=$(uptime | cut -d',' -f1 | awk '{print $3" "$4}')
-        
         # 构造 JSON
         echo "{"
         echo "  \"status\": \"success\","
@@ -274,7 +354,14 @@ case "$1" in
         echo "  \"cell_nic\": \"$CELL_NIC\","
         echo "  \"cell_ip\": \"$CELL_IP\","
         echo "  \"table_id\": \"$TABLE_ID\","
-        echo "  \"client_count\": $client_count"
+        echo "  \"client_count\": $client_count,"
+        echo "  \"clients\": [$clients_json],"
+        echo "  \"force_mobile_data_always_on\": $FORCE_MOBILE_DATA_ALWAYS_ON,"
+        echo "  \"disable_captive_portal\": $DISABLE_CAPTIVE_PORTAL,"
+        echo "  \"wifi_nic_override\": \"$WIFI_NIC_OVERRIDE\","
+        echo "  \"cell_nic_override\": \"$CELL_NIC_OVERRIDE\","
+        echo "  \"table_id_override\": \"$TABLE_ID_OVERRIDE\","
+        echo "  \"subnet_override\": \"$SUBNET_OVERRIDE\""
         echo "}"
         ;;
         

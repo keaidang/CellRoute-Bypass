@@ -1,0 +1,6 @@
+id=transparent_gateway
+name=透明旁路由网关 (Transparent Bypass Gateway)
+version=v1.1.0
+versionCode=110
+author=keaidang
+description=已 Root 手机的 Layer 3 网络层透明旁路由网关工具，自带 Web UI 控制面板，端口 8080，开机自启防 netd 冲刷。支持 Captive Portal 禁用与双网并发策略。

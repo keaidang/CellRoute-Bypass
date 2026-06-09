@@ -1,0 +1,1 @@
+adb shell "su -c \"WIFI_NIC=\\\$(ip -4 addr show ^| grep -E 'wlan^|ap' ^| grep 'inet' ^| awk '{print \\\$NF}' ^| head -n 1); CELL_NIC=\\\$(ip -4 addr show ^| grep -E 'rmnet^|ccmni^|usb^|p2p' ^| grep 'inet' ^| awk '{print \\\$NF}' ^| cut -d'@' -f1 ^| head -n 1); echo WIFI: \\\$WIFI_NIC; echo CELL: \\\$CELL_NIC\""

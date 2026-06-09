@@ -67,6 +67,34 @@ case "$ACTION" in
         sleep 1
         sh "$GATEWAY_SH" status_json
         ;;
+    save_settings)
+        # 从 QUERY_STRING 提取高级配置参数
+        FORCE_DATA=$(echo "$QUERY_STRING" | grep -oE "force_data=[0-1]" | cut -d'=' -f2)
+        DISABLE_PORTAL=$(echo "$QUERY_STRING" | grep -oE "disable_portal=[0-1]" | cut -d'=' -f2)
+        
+        WIFI_NIC_VAL=$(echo "$QUERY_STRING" | grep -oE "wifi_nic=[a-zA-Z0-9_-]*" | cut -d'=' -f2)
+        CELL_NIC_VAL=$(echo "$QUERY_STRING" | grep -oE "cell_nic=[a-zA-Z0-9_-]*" | cut -d'=' -f2)
+        TABLE_ID_VAL=$(echo "$QUERY_STRING" | grep -oE "table_id=[a-zA-Z0-9_-]*" | cut -d'=' -f2)
+        SUBNET_VAL=$(echo "$QUERY_STRING" | grep -oE "subnet=[a-zA-Z0-9_./-]*" | cut -d'=' -f2)
+
+        # 写入持久化配置文件 (gateway.conf)
+        echo "FORCE_MOBILE_DATA_ALWAYS_ON=${FORCE_DATA:-1}" > /data/local/tmp/gateway.conf
+        echo "DISABLE_CAPTIVE_PORTAL=${DISABLE_PORTAL:-1}" >> /data/local/tmp/gateway.conf
+        echo "WIFI_NIC_OVERRIDE=\"${WIFI_NIC_VAL}\"" >> /data/local/tmp/gateway.conf
+        echo "CELL_NIC_OVERRIDE=\"${CELL_NIC_VAL}\"" >> /data/local/tmp/gateway.conf
+        echo "TABLE_ID_OVERRIDE=\"${TABLE_ID_VAL}\"" >> /data/local/tmp/gateway.conf
+        echo "SUBNET_OVERRIDE=\"${SUBNET_VAL}\"" >> /data/local/tmp/gateway.conf
+
+        # 如果当前网关处于运行状态，保存设置后立即热重载/重启网关应用配置
+        if [ -f "/data/local/tmp/gateway_daemon.pid" ]; then
+            sh "$GATEWAY_SH" stop >/dev/null 2>&1
+            sleep 1
+            sh "$GATEWAY_SH" start >/dev/null 2>&1
+            sleep 1
+        fi
+        
+        sh "$GATEWAY_SH" status_json
+        ;;
     *)
         # 默认返回状态
         sh "$GATEWAY_SH" status_json

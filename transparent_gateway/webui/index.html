@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Android 透明网关控制面板</title>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- 引入 Font Awesome 图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-color: #080b11;
+            --panel-bg: rgba(16, 22, 34, 0.65);
+            --panel-border: rgba(255, 255, 255, 0.07);
+            --text-color: #e2e8f0;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.35);
+            --success: #10b981;
+            --success-glow: rgba(16, 185, 129, 0.35);
+            --danger: #ef4444;
+            --danger-glow: rgba(239, 68, 68, 0.35);
+            --warning: #f59e0b;
+            --warning-glow: rgba(245, 158, 11, 0.35);
+            --card-radius: 16px;
+            --font-main: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.12) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.08) 0px, transparent 50%);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--panel-border);
+            background: rgba(8, 11, 17, 0.8);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .logo-area i {
+            font-size: 1.8rem;
+            color: var(--primary);
+            filter: drop-shadow(0 0 8px var(--primary-glow));
+        }
+
+        .logo-area h1 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 30%, var(--primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 0.5px;
+        }
+
+        .logo-area span {
+            font-size: 0.75rem;
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--primary);
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            font-weight: 600;
+        }
+
+        .system-time {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        main {
+            flex: 1;
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        /* 顶部状态总览大卡片 */
+        .hero-status-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 24px;
+            padding: 2.5rem;
+            backdrop-filter: blur(16px);
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 2rem;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .hero-status-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--primary);
+            box-shadow: 0 2px 20px var(--primary-glow);
+        }
+
+        .hero-status-card.active::before {
+            background: var(--success);
+            box-shadow: 0 2px 20px var(--success-glow);
+        }
+
+        .hero-info h2 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 0.4rem 1.2rem;
+            border-radius: 30px;
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .hero-status-card.active .status-badge {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+            animation: pulse-danger 2s infinite;
+        }
+
+        .hero-status-card.active .status-dot {
+            background-color: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            animation: pulse-success 2s infinite;
+        }
+
+        @keyframes pulse-success {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes pulse-danger {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .hero-desc {
+            color: var(--text-muted);
+            margin-top: 1rem;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            font-family: var(--font-main);
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 0.8rem 1.8rem;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            color: #fff;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            box-shadow: 0 4px 15px var(--success-glow);
+        }
+
+        .btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            box-shadow: 0 4px 15px var(--danger-glow);
+        }
+
+        .btn-stop:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5);
+        }
+
+        .btn-restart {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--panel-border);
+            color: var(--text-color);
+        }
+
+        .btn-restart:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        /* 核心网卡布局 */
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .info-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--card-radius);
+            padding: 1.5rem;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+
+        .info-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.8rem;
+        }
+
+        .card-title {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .card-title i {
+            color: var(--primary);
+        }
+
+        .card-badge {
+            font-size: 0.8rem;
+            font-family: var(--font-mono);
+            background: rgba(255, 255, 255, 0.06);
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            color: var(--text-muted);
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95rem;
+        }
+
+        .info-label {
+            color: var(--text-muted);
+        }
+
+        .info-val {
+            font-family: var(--font-mono);
+            font-weight: 600;
+        }
+
+        .info-val.highlight-green {
+            color: var(--success);
+        }
+
+        .info-val.highlight-blue {
+            color: var(--primary);
+        }
+
+        /* 左右分栏面板：设备列表和终端日志 */
+        .bottom-section {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .bottom-section {
+                grid-template-columns: 1fr;
+            }
+            .hero-status-card {
+                grid-template-columns: 1fr;
+            }
+            .control-buttons {
+                width: 100%;
+                justify-content: flex-start;
+                flex-wrap: wrap;
+            }
+        }
+
+        @media (max-width: 600px) {
+            header {
+                padding: 1rem;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.5rem;
+            }
+            .system-time {
+                align-self: flex-end;
+                font-size: 0.8rem;
+            }
+            .logo-area h1 {
+                font-size: 1.15rem;
+            }
+            main {
+                padding: 1rem 0.8rem;
+                gap: 1.2rem;
+            }
+            .hero-status-card {
+                padding: 1.5rem;
+                gap: 1.2rem;
+                border-radius: 16px;
+            }
+            .hero-info h2 {
+                font-size: 1.3rem;
+            }
+            .hero-desc {
+                font-size: 0.85rem;
+                margin-top: 0.6rem;
+            }
+            .status-badge {
+                font-size: 0.9rem;
+                padding: 0.3rem 0.8rem;
+            }
+            .control-buttons {
+                flex-direction: column;
+                width: 100%;
+                gap: 0.6rem;
+            }
+            .btn {
+                width: 100%;
+                justify-content: center;
+                padding: 0.7rem 1.2rem;
+                font-size: 0.9rem;
+            }
+            .info-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .info-card {
+                padding: 1.2rem;
+                border-radius: 16px;
+            }
+            .section-card {
+                padding: 1.2rem;
+                border-radius: 16px;
+                max-height: 400px;
+            }
+            .terminal-box {
+                font-size: 0.8rem;
+                padding: 0.8rem;
+            }
+        }
+
+        .section-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--card-radius);
+            padding: 1.5rem;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            max-height: 480px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.8rem;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section-title i {
+            color: var(--primary);
+        }
+
+        .client-list {
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            padding-right: 0.2rem;
+        }
+
+        .client-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            padding: 0.8rem 1rem;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        .client-info {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .client-info i {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        .client-ip {
+            font-family: var(--font-mono);
+            font-weight: 600;
+        }
+
+        .client-badge {
+            font-size: 0.75rem;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+        }
+
+        .no-clients {
+            color: var(--text-muted);
+            text-align: center;
+            padding: 2rem 0;
+            font-size: 0.9rem;
+        }
+
+        /* 命令行日志终端终端效果 */
+        .terminal-box {
+            background: #04060a;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            color: #a7f3d0;
+            overflow-y: auto;
+            flex: 1;
+            white-space: pre-wrap;
+            line-height: 1.5;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8);
+        }
+
+        /* 输入框与开关高级样式 */
+        .form-input {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 0.45rem 0.8rem;
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            width: 100%;
+            outline: none;
+            transition: border-color 0.3s, background-color 0.3s;
+        }
+        .form-input:focus {
+            border-color: var(--primary);
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        /* Toggle 开关设计 */
+        .switch-container {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 22px;
+        }
+        .switch-container input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--panel-border);
+            transition: .3s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: var(--text-color);
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+        input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--panel-border);
+            margin-top: auto;
+        }
+
+        footer a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        /* 加载遮罩 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(8, 11, 17, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 1.5rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .loading-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(59, 130, 246, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s ease-in-out infinite;
+            filter: drop-shadow(0 0 8px var(--primary-glow));
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <i class="fa-solid fa-route"></i>
+            <h1>透明网关控制面板</h1>
+            <span>HyperOS 3.0 OK</span>
+        </div>
+        <div class="system-time" id="system-time">--:--:--</div>
+    </header>
+
+    <main>
+        <!-- 核心状态卡片 -->
+        <div class="hero-status-card" id="hero-card">
+            <div class="hero-info">
+                <h2>透明转发路由</h2>
+                <div style="display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap;">
+                    <div class="status-badge" id="status-badge">
+                        <span class="status-dot"></span>
+                        <span id="status-text">正在查询...</span>
+                    </div>
+                    <span id="daemon-pid-info" style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-muted);"></span>
+                </div>
+                <p class="hero-desc">
+                    配置您的下游设备（PC/软路由）默认网关与 DNS 指向本手机 Wi-Fi IP。
+                    数据包将在手机网络内核层直接 NAT 封包并投递至 5G 移动网络接口出站。
+                </p>
+            </div>
+            <div class="control-buttons">
+                <button class="btn btn-start" id="btn-start" onclick="triggerAction('start')">
+                    <i class="fa-solid fa-play"></i> 启动网关
+                </button>
+                <button class="btn btn-stop" id="btn-stop" onclick="triggerAction('stop')" style="display: none;">
+                    <i class="fa-solid fa-stop"></i> 停止网关
+                </button>
+                <button class="btn btn-restart" id="btn-restart" onclick="triggerAction('restart')">
+                    <i class="fa-solid fa-rotate-left"></i> 重启
+                </button>
+            </div>
+        </div>
+
+        <!-- 网卡参数展示 -->
+        <div class="info-grid">
+            <!-- Wi-Fi 局域网卡 -->
+            <div class="info-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-wifi"></i>
+                        <span>Wi-Fi 入站接口</span>
+                    </div>
+                    <span class="card-badge" id="wifi-nic-name">wlan0</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">内网 IP</span>
+                    <span class="info-val" id="wifi-ip">---</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">转发网段</span>
+                    <span class="info-val highlight-blue" id="wifi-subnet">---</span>
+                </div>
+            </div>
+
+            <!-- 5G 蜂窝网卡 -->
+            <div class="info-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-tower-cell"></i>
+                        <span>5G 蜂窝出站接口</span>
+                    </div>
+                    <span class="card-badge" id="cell-nic-name">rmnet_data0</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">外网 IP</span>
+                    <span class="info-val" id="cell-ip">---</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">策略路由表</span>
+                    <span class="info-val highlight-green" id="route-table-id">---</span>
+                </div>
+            </div>
+
+            <!-- 内核状态 -->
+            <div class="info-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-gears"></i>
+                        <span>内核协议栈</span>
+                    </div>
+                    <span class="card-badge">Kernel</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">IP 转发 (ip_forward)</span>
+                    <span class="info-val" id="ip-forward-status">---</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">规则校验 (NAT & Rule)</span>
+                    <span class="info-val" id="rules-check-status">---</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 高级设置卡片 -->
+        <div class="info-card" style="grid-column: 1 / -1; max-width: none; gap: 1.2rem;">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>网关高级控制参数</span>
+                </div>
+                <span class="card-badge">Persistent Config</span>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2rem;">
+                <!-- 开关组 -->
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <h4 style="font-size: 0.95rem; color: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.4rem;">策略控制开关</h4>
+                    
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">保持移动数据并发常驻</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Wi-Fi 连通时强制使 5G 保持获取 IP 状态</div>
+                        </div>
+                        <label class="switch-container">
+                            <input type="checkbox" id="setting-force-data">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">禁用 Captive Portal 检测</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">防止手机因连上未登录/无外网的 Wi-Fi 而自动断连</div>
+                        </div>
+                        <label class="switch-container">
+                            <input type="checkbox" id="setting-disable-portal">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 手动覆盖项 -->
+                <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+                    <h4 style="font-size: 0.95rem; color: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.4rem;">手动覆盖参数 (留空则自动检测)</h4>
+                    
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网口</span>
+                        <input type="text" id="setting-wifi-nic" class="form-input" placeholder="例如 wlan0">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">5G网卡口</span>
+                        <input type="text" id="setting-cell-nic" class="form-input" placeholder="例如 rmnet_data4">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">5G路由表ID</span>
+                        <input type="text" id="setting-table-id" class="form-input" placeholder="例如 rmnet_data4">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网段</span>
+                        <input type="text" id="setting-subnet" class="form-input" placeholder="例如 192.168.1.0/24">
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
+                <button class="btn btn-start" style="padding: 0.6rem 1.6rem; font-size: 0.9rem;" onclick="saveSettings()">
+                    <i class="fa-solid fa-floppy-disk"></i> 保存并热重载配置
+                </button>
+            </div>
+        </div>
+
+        <!-- 底部设备列表与终端日志 -->
+        <div class="bottom-section">
+            <!-- 局域网客户端 -->
+            <div class="section-card">
+                <div class="section-header">
+                    <div class="section-title">
+                        <i class="fa-solid fa-network-wired"></i>
+                        <span>内网活跃客户端</span>
+                    </div>
+                    <span class="card-badge" id="client-count-badge">0 台</span>
+                </div>
+                <div class="client-list" id="client-list">
+                    <div class="no-clients">暂无设备连接</div>
+                </div>
+            </div>
+
+            <!-- 守护进程控制台日志 -->
+            <div class="section-card" style="max-height: 480px;">
+                <div class="section-header">
+                    <div class="section-title">
+                        <i class="fa-solid fa-terminal"></i>
+                        <span>网关运行日志 (gateway.log)</span>
+                    </div>
+                    <button class="btn btn-restart" style="padding: 0.3rem 0.8rem; font-size: 0.8rem; border-radius: 6px;" onclick="refreshLogs()">
+                        <i class="fa-solid fa-arrows-rotate"></i> 刷新
+                    </button>
+                </div>
+                <div class="terminal-box" id="terminal-log">正在载入日志文件...</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 加载遮罩 -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loading-text">正在向底层提交配置指令...</div>
+    </div>
+
+    <footer>
+        <p>基于 Android 内核层透明网关转发工具 | <a href="https://github.com" target="_blank">文档指引</a></p>
+    </footer>
+
+    <script>
+        const API_URL = "/cgi-bin/api.sh";
+        let settingsInitialized = false;
+
+        // 更新头部时钟
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('system-time').innerText = now.toTimeString().split(' ')[0];
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 遮罩显示控制
+        function showLoading(text) {
+            document.getElementById('loading-text').innerText = text;
+            document.getElementById('loading-overlay').classList.add('visible');
+        }
+
+        function hideLoading() {
+            document.getElementById('loading-overlay').classList.remove('visible');
+        }
+
+        // 获取并解析状态
+        async function fetchStatus() {
+            try {
+                const response = await fetch(`${API_URL}?action=status`);
+                if (!response.ok) throw new Error("获取状态失败");
+                const data = await response.json();
+                renderUI(data);
+                
+                // 仅初始化一次设置面板值，防止用户正在输入时被覆盖
+                if (!settingsInitialized) {
+                    initSettingsPanel(data);
+                    settingsInitialized = true;
+                }
+            } catch (error) {
+                console.error(error);
+                setDisconnectedUI();
+            }
+        }
+
+        // 初始化高级设置面板
+        function initSettingsPanel(data) {
+            document.getElementById('setting-force-data').checked = data.force_mobile_data_always_on !== 0;
+            document.getElementById('setting-disable-portal').checked = data.disable_captive_portal !== 0;
+            
+            document.getElementById('setting-wifi-nic').value = data.wifi_nic_override || "";
+            document.getElementById('setting-cell-nic').value = data.cell_nic_override || "";
+            document.getElementById('setting-table-id').value = data.table_id_override || "";
+            document.getElementById('setting-subnet').value = data.subnet_override || "";
+        }
+
+        // 保存并应用配置项
+        async function saveSettings() {
+            const forceData = document.getElementById('setting-force-data').checked ? 1 : 0;
+            const disablePortal = document.getElementById('setting-disable-portal').checked ? 1 : 0;
+            
+            const wifiNic = document.getElementById('setting-wifi-nic').value.trim();
+            const cellNic = document.getElementById('setting-cell-nic').value.trim();
+            const tableId = document.getElementById('setting-table-id').value.trim();
+            const subnet = document.getElementById('setting-subnet').value.trim();
+
+            showLoading("正在写入本地配置文件，并应用系统及防火墙参数...");
+
+            try {
+                const queryParams = `action=save_settings&force_data=${forceData}&disable_portal=${disablePortal}&wifi_nic=${wifiNic}&cell_nic=${cellNic}&table_id=${tableId}&subnet=${subnet}`;
+                const response = await fetch(`${API_URL}?${queryParams}`);
+                if (!response.ok) throw new Error("保存配置失败");
+                const data = await response.json();
+                
+                renderUI(data);
+                initSettingsPanel(data);
+                
+                setTimeout(refreshLogs, 1000);
+                alert("配置已成功保存！网关参数已热重载。");
+            } catch (error) {
+                alert(`保存失败: ${error.message}`);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // 获取日志
+        async function refreshLogs() {
+            try {
+                const response = await fetch(`${API_URL}?action=logs`);
+                if (!response.ok) throw new Error("获取日志失败");
+                const logs = await response.text();
+                const logBox = document.getElementById('terminal-log');
+                logBox.innerText = logs;
+                logBox.scrollTop = logBox.scrollHeight;
+            } catch (error) {
+                document.getElementById('terminal-log').innerText = "加载日志失败，请检查服务。";
+            }
+        }
+
+        // 渲染 UI 状态
+        function renderUI(data) {
+            const heroCard = document.getElementById('hero-card');
+            const statusBadge = document.getElementById('status-badge');
+            const statusText = document.getElementById('status-text');
+            const daemonPidInfo = document.getElementById('daemon-pid-info');
+            const btnStart = document.getElementById('btn-start');
+            const btnStop = document.getElementById('btn-stop');
+
+            // 1. 大卡片状态切换
+            if (data.active) {
+                heroCard.classList.add('active');
+                statusText.innerText = "网关运行中 (已守护)";
+                daemonPidInfo.innerText = `Daemon PID: ${data.daemon_pid}`;
+                btnStart.style.display = "none";
+                btnStop.style.display = "inline-flex";
+            } else {
+                heroCard.classList.remove('active');
+                statusText.innerText = "网关已停止";
+                daemonPidInfo.innerText = "";
+                btnStart.style.display = "inline-flex";
+                btnStop.style.display = "none";
+            }
+
+            // 2. 填充网卡详情
+            document.getElementById('wifi-nic-name').innerText = data.wifi_nic || '---';
+            document.getElementById('wifi-ip').innerText = data.wifi_ip || '---';
+            document.getElementById('wifi-subnet').innerText = data.subnet || '---';
+
+            document.getElementById('cell-nic-name').innerText = data.cell_nic || '---';
+            document.getElementById('cell-ip').innerText = data.cell_ip || '---';
+            document.getElementById('route-table-id').innerText = data.table_id || '---';
+
+            // 3. 内核状态
+            const ipFwdVal = document.getElementById('ip-forward-status');
+            ipFwdVal.innerText = data.ip_forward === 1 ? "1 (已开启)" : "0 (已关闭)";
+            ipFwdVal.className = data.ip_forward === 1 ? "info-val highlight-green" : "info-val";
+
+            const ruleStatus = document.getElementById('rules-check-status');
+            if (data.active) {
+                ruleStatus.innerText = data.rule_ok ? "校验通过 (Active)" : "配置缺失 (正在修复)";
+                ruleStatus.className = data.rule_ok ? "info-val highlight-green" : "info-val highlight-blue";
+            } else {
+                ruleStatus.innerText = "未校验";
+                ruleStatus.className = "info-val";
+            }
+
+            // 4. 客户端列表渲染
+            renderClientList(data.clients);
+        }
+
+        // 渲染活跃客户端列表 (直接显示实际代理设备的 IP)
+        function renderClientList(clients) {
+            const listContainer = document.getElementById('client-list');
+            listContainer.innerHTML = '';
+            
+            if (!clients || clients.length === 0) {
+                listContainer.innerHTML = '<div class="no-clients">暂无设备连接</div>';
+                document.getElementById('client-count-badge').innerText = '0 台';
+            } else {
+                document.getElementById('client-count-badge').innerText = `${clients.length} 台`;
+                clients.forEach((ip, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'client-item';
+                    div.innerHTML = `
+                        <div class="client-info">
+                            <i class="fa-solid fa-laptop"></i>
+                            <span class="client-ip">${ip}</span>
+                        </div>
+                        <span class="client-badge">正在代理</span>
+                    `;
+                    listContainer.appendChild(div);
+                });
+            }
+        }
+
+        // 服务中断 UI 状态
+        function setDisconnectedUI() {
+            const heroCard = document.getElementById('hero-card');
+            const statusBadge = document.getElementById('status-badge');
+            const statusText = document.getElementById('status-text');
+            
+            heroCard.classList.remove('active');
+            statusBadge.style.background = "rgba(239, 68, 68, 0.1)";
+            statusBadge.style.color = "var(--danger)";
+            statusText.innerText = "无法连接至网关服务";
+            
+            document.getElementById('wifi-ip').innerText = "---";
+            document.getElementById('wifi-subnet').innerText = "---";
+            document.getElementById('cell-ip').innerText = "---";
+            document.getElementById('route-table-id').innerText = "---";
+            document.getElementById('ip-forward-status').innerText = "---";
+            document.getElementById('rules-check-status').innerText = "---";
+            document.getElementById('client-count-badge').innerText = "0 台";
+            document.getElementById('client-list').innerHTML = '<div class="no-clients" style="color: var(--danger);">连接失败，请确认 Busybox httpd 正在运行。</div>';
+        }
+
+        // 执行网关动作 (启动/停止/重启)
+        async function triggerAction(action) {
+            let actionText = "";
+            if (action === 'start') actionText = "正在识别网卡并注入 NAT 路由规则...";
+            if (action === 'stop') actionText = "正在拆除路由表，清理 iptables 防火墙...";
+            if (action === 'restart') actionText = "正在重新载入网关核心参数...";
+
+            showLoading(actionText);
+
+            try {
+                const response = await fetch(`${API_URL}?action=${action}`);
+                if (!response.ok) throw new Error("指令执行失败");
+                const data = await response.json();
+                
+                // 渲染最新 UI
+                renderUI(data);
+                
+                // 稍加延迟刷新日志
+                setTimeout(refreshLogs, 500);
+            } catch (error) {
+                alert(`执行操作失败: ${error.message}`);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // 轮询核心逻辑
+        function startPolling() {
+            // 首次拉取
+            fetchStatus();
+            refreshLogs();
+
+            // 3秒轮询状态
+            setInterval(fetchStatus, 3000);
+            // 6秒轮询日志
+            setInterval(refreshLogs, 6000);
+        }
+
+        // 页面就绪
+        window.addEventListener('DOMContentLoaded', () => {
+            startPolling();
+        });
+    </script>
+</body>
+</html>

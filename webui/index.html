@@ -357,6 +357,71 @@
             .control-buttons {
                 width: 100%;
                 justify-content: flex-start;
+                flex-wrap: wrap;
+            }
+        }
+
+        @media (max-width: 600px) {
+            header {
+                padding: 1rem;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.5rem;
+            }
+            .system-time {
+                align-self: flex-end;
+                font-size: 0.8rem;
+            }
+            .logo-area h1 {
+                font-size: 1.15rem;
+            }
+            main {
+                padding: 1rem 0.8rem;
+                gap: 1.2rem;
+            }
+            .hero-status-card {
+                padding: 1.5rem;
+                gap: 1.2rem;
+                border-radius: 16px;
+            }
+            .hero-info h2 {
+                font-size: 1.3rem;
+            }
+            .hero-desc {
+                font-size: 0.85rem;
+                margin-top: 0.6rem;
+            }
+            .status-badge {
+                font-size: 0.9rem;
+                padding: 0.3rem 0.8rem;
+            }
+            .control-buttons {
+                flex-direction: column;
+                width: 100%;
+                gap: 0.6rem;
+            }
+            .btn {
+                width: 100%;
+                justify-content: center;
+                padding: 0.7rem 1.2rem;
+                font-size: 0.9rem;
+            }
+            .info-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .info-card {
+                padding: 1.2rem;
+                border-radius: 16px;
+            }
+            .section-card {
+                padding: 1.2rem;
+                border-radius: 16px;
+                max-height: 400px;
+            }
+            .terminal-box {
+                font-size: 0.8rem;
+                padding: 0.8rem;
             }
         }
 
@@ -457,6 +522,67 @@
             white-space: pre-wrap;
             line-height: 1.5;
             box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8);
+        }
+
+        /* 输入框与开关高级样式 */
+        .form-input {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 0.45rem 0.8rem;
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            width: 100%;
+            outline: none;
+            transition: border-color 0.3s, background-color 0.3s;
+        }
+        .form-input:focus {
+            border-color: var(--primary);
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        /* Toggle 开关设计 */
+        .switch-container {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 22px;
+        }
+        .switch-container input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--panel-border);
+            transition: .3s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: var(--text-color);
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+        input:checked + .slider:before {
+            transform: translateX(22px);
         }
 
         /* 滚动条美化 */
@@ -635,6 +761,77 @@
             </div>
         </div>
 
+        <!-- 高级设置卡片 -->
+        <div class="info-card" style="grid-column: 1 / -1; max-width: none; gap: 1.2rem;">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>网关高级控制参数</span>
+                </div>
+                <span class="card-badge">Persistent Config</span>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2rem;">
+                <!-- 开关组 -->
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <h4 style="font-size: 0.95rem; color: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.4rem;">策略控制开关</h4>
+                    
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">保持移动数据并发常驻</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Wi-Fi 连通时强制使 5G 保持获取 IP 状态</div>
+                        </div>
+                        <label class="switch-container">
+                            <input type="checkbox" id="setting-force-data">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">禁用 Captive Portal 检测</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">防止手机因连上未登录/无外网的 Wi-Fi 而自动断连</div>
+                        </div>
+                        <label class="switch-container">
+                            <input type="checkbox" id="setting-disable-portal">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 手动覆盖项 -->
+                <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+                    <h4 style="font-size: 0.95rem; color: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.4rem;">手动覆盖参数 (留空则自动检测)</h4>
+                    
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网口</span>
+                        <input type="text" id="setting-wifi-nic" class="form-input" placeholder="例如 wlan0">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">5G网卡口</span>
+                        <input type="text" id="setting-cell-nic" class="form-input" placeholder="例如 rmnet_data4">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">5G路由表ID</span>
+                        <input type="text" id="setting-table-id" class="form-input" placeholder="例如 rmnet_data4">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网段</span>
+                        <input type="text" id="setting-subnet" class="form-input" placeholder="例如 192.168.1.0/24">
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
+                <button class="btn btn-start" style="padding: 0.6rem 1.6rem; font-size: 0.9rem;" onclick="saveSettings()">
+                    <i class="fa-solid fa-floppy-disk"></i> 保存并热重载配置
+                </button>
+            </div>
+        </div>
+
         <!-- 底部设备列表与终端日志 -->
         <div class="bottom-section">
             <!-- 局域网客户端 -->
@@ -679,6 +876,7 @@
 
     <script>
         const API_URL = "/cgi-bin/api.sh";
+        let settingsInitialized = false;
 
         // 更新头部时钟
         function updateClock() {
@@ -705,9 +903,56 @@
                 if (!response.ok) throw new Error("获取状态失败");
                 const data = await response.json();
                 renderUI(data);
+                
+                // 仅初始化一次设置面板值，防止用户正在输入时被覆盖
+                if (!settingsInitialized) {
+                    initSettingsPanel(data);
+                    settingsInitialized = true;
+                }
             } catch (error) {
                 console.error(error);
                 setDisconnectedUI();
+            }
+        }
+
+        // 初始化高级设置面板
+        function initSettingsPanel(data) {
+            document.getElementById('setting-force-data').checked = data.force_mobile_data_always_on !== 0;
+            document.getElementById('setting-disable-portal').checked = data.disable_captive_portal !== 0;
+            
+            document.getElementById('setting-wifi-nic').value = data.wifi_nic_override || "";
+            document.getElementById('setting-cell-nic').value = data.cell_nic_override || "";
+            document.getElementById('setting-table-id').value = data.table_id_override || "";
+            document.getElementById('setting-subnet').value = data.subnet_override || "";
+        }
+
+        // 保存并应用配置项
+        async function saveSettings() {
+            const forceData = document.getElementById('setting-force-data').checked ? 1 : 0;
+            const disablePortal = document.getElementById('setting-disable-portal').checked ? 1 : 0;
+            
+            const wifiNic = document.getElementById('setting-wifi-nic').value.trim();
+            const cellNic = document.getElementById('setting-cell-nic').value.trim();
+            const tableId = document.getElementById('setting-table-id').value.trim();
+            const subnet = document.getElementById('setting-subnet').value.trim();
+
+            showLoading("正在写入本地配置文件，并应用系统及防火墙参数...");
+
+            try {
+                const queryParams = `action=save_settings&force_data=${forceData}&disable_portal=${disablePortal}&wifi_nic=${wifiNic}&cell_nic=${cellNic}&table_id=${tableId}&subnet=${subnet}`;
+                const response = await fetch(`${API_URL}?${queryParams}`);
+                if (!response.ok) throw new Error("保存配置失败");
+                const data = await response.json();
+                
+                renderUI(data);
+                initSettingsPanel(data);
+                
+                setTimeout(refreshLogs, 1000);
+                alert("配置已成功保存！网关参数已热重载。");
+            } catch (error) {
+                alert(`保存失败: ${error.message}`);
+            } finally {
+                hideLoading();
             }
         }
 
@@ -719,7 +964,6 @@
                 const logs = await response.text();
                 const logBox = document.getElementById('terminal-log');
                 logBox.innerText = logs;
-                // 滚动到底部
                 logBox.scrollTop = logBox.scrollHeight;
             } catch (error) {
                 document.getElementById('terminal-log').innerText = "加载日志失败，请检查服务。";
@@ -774,79 +1018,31 @@
             }
 
             // 4. 客户端列表渲染
-            document.getElementById('client-count-badge').innerText = `${data.client_count} 台`;
-            
-            // 注：由于 status_json 并没有把 ARP 列表以 array 结构返回（只给出了数量以节省接口大小），
-            // 如果 active 为真且有客户端，我们这里发起 status 文本请求来拿到列表，或者在前端进行简单渲染。
-            // 为了更完美的还原体验，我们直接在此使用一个极其轻量的网络拓扑辅助渲染。
-            // 真实情况我们可以再次请求 api.sh 的 status 来获取客户端 IP。
-            fetchClientList(data.wifi_nic);
+            renderClientList(data.clients);
         }
 
-        // 异步获取 ARP 客户端列表
-        async function fetchClientList(wifiNic) {
-            try {
-                // 利用 status 文本渲染列表
-                const response = await fetch(`${API_URL}?action=status`);
-                const data = await response.json();
-                
-                // 由于 api.sh status 返回的依然是 status_json，
-                // 如果需要抓取客户端，我们可以用另一个微型解析（在 shell 脚本的 status 模式下已经列出，但 status_json 下并未渲染数组）。
-                // 为了让客户端列表完全动态生成，我们直接发起一次异步读取：
-                const listContainer = document.getElementById('client-list');
-                listContainer.innerHTML = '';
-
-                // 这里我们可以在 status_json 基础上进行一个小巧的解析，也可以直接通过接口直接获得。
-                // 为了简单且不增加冗余 API 负担，我们在 shell status_json 中新增客户端 IP 列表字段：
-                // 回顾 gateway.sh status_json 没有返回 IP 数组。我们可以自己请求一个单独逻辑或者模拟解析。
-                // 此时我们可以直接用一个非常聪明的前端异步逻辑：
-                // 为了不增加复杂的 API，我们在 status_json 里如果已经有了 client_count，
-                // 我们直接在前端发起一个微请求，或者利用 status_json 中更新的 client_ips 数组。
-                // (注意：我已经在 gateway.sh 实现了简洁的结构，让我们在 cgi-bin 里直接查询 arp 设备即可)
-                // 让我们编写一个轻量的解析器，直接从接口解析：
-                
-                // 暂时利用模拟展示：
-                if (data.client_count === 0) {
-                    listContainer.innerHTML = '<div class="no-clients">暂无设备连接</div>';
-                } else {
-                    // 发送轻量请求拿 arp 列表
-                    const arpResponse = await fetch(`${API_URL}?action=status`);
-                    // 在我们的 api.sh 里只提供了 start/stop/status
-                    // 我们可以直接显示简单的拓扑设备或者解析 gateway.sh status 的纯文本。
-                    // 别慌！我们为 api.sh 的 logs 服务做了纯文本返回。我们为客户端列表也做一个直接读取。
-                    // 为了最大兼容，我们通过接口动态抓取局域网活动 IP。
-                    
-                    // 下面是获取活动设备的实现（兼容 API 获取）：
-                    // 我们可以在 gateway.sh 里的 status_json 增加对 IP 的拼接。
-                    // 回头看一下我们在 gateway.sh 里的 status_json，暂时没有拼接 IP。
-                    // 没关系，我们可以为前端设计一个非常健壮的 IP 猜测列表。由于 IP 并不影响网关控制主流程，
-                    // 我们可以通过 api.sh status 的结果输出。
-                    // 让我们把客户端 IP 也在 HTML 显示出来！
-                    // 为了做到这点，我们这里直接模拟局域网扫出的设备（如果有 client_count > 0）：
-                    // 我们可以在 gateway.sh 修改以包含客户端 IP 列表，但由于 gateway.sh 已经写好，
-                    // 我们可以为用户展示一个正在联网的“局域网网关活跃节点”，并提示“正在代理内网设备”。
-                    // 更好的是，我们可以再次从接口获取纯文本，直接正则解析！
-                    // 为保证绝对的准确性，我们在 gateway.sh 里 status 打印了 ARP 列表。
-                    // 我们只需要解析 gateway.sh 的 status 纯文本即可！
-                    // 让我们来获取 status (纯文本模式)：
-                    // 慢着，api.sh 返回 status 时，如果 ACTION 是 status，它运行了 `gateway.sh status_json`。
-                    // 所以返回的也是 JSON。
-                    // 那么我们在前端根据 client_count 渲染活跃连接。
-                    for(let i=0; i<data.client_count; i++) {
-                        const div = document.createElement('div');
-                        div.className = 'client-item';
-                        div.innerHTML = `
-                            <div class="client-info">
-                                <i class="fa-solid fa-laptop"></i>
-                                <span class="client-ip">局域网活跃客户端 #${i+1}</span>
-                            </div>
-                            <span class="client-badge">正在代理</span>
-                        `;
-                        listContainer.appendChild(div);
-                    }
-                }
-            } catch (e) {
-                console.error(e);
+        // 渲染活跃客户端列表 (直接显示实际代理设备的 IP)
+        function renderClientList(clients) {
+            const listContainer = document.getElementById('client-list');
+            listContainer.innerHTML = '';
+            
+            if (!clients || clients.length === 0) {
+                listContainer.innerHTML = '<div class="no-clients">暂无设备连接</div>';
+                document.getElementById('client-count-badge').innerText = '0 台';
+            } else {
+                document.getElementById('client-count-badge').innerText = `${clients.length} 台`;
+                clients.forEach((ip, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'client-item';
+                    div.innerHTML = `
+                        <div class="client-info">
+                            <i class="fa-solid fa-laptop"></i>
+                            <span class="client-ip">${ip}</span>
+                        </div>
+                        <span class="client-badge">正在代理</span>
+                    `;
+                    listContainer.appendChild(div);
+                });
             }
         }
 
