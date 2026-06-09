@@ -155,8 +155,8 @@ apply_rules() {
     ip rule del from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID" 2>/dev/null
     ip rule add from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID"
     # 新增：允许回程流量和局域网间转发流量使用 Wi-Fi 路由表，避免被 Android 默认的 unreachable (pref 32000) 规则拦截
-    ip rule del to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1)) 2>/dev/null
-    ip rule add to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1))
+    ip rule del to "$SUBNET" table main pref $((PREF_ID - 1)) 2>/dev/null
+    ip rule add to "$SUBNET" table main pref $((PREF_ID - 1))
 
     log_msg "转发规则及路由策略注入完毕！"
 }
@@ -183,10 +183,10 @@ clean_rules() {
     done
     ip rule del from "$SUBNET" table "$TABLE_ID" 2>/dev/null
 
-    while ip rule show | grep -q "to $SUBNET lookup $WIFI_NIC"; do
-        ip rule del to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1)) 2>/dev/null
+    while ip rule show | grep -q "to $SUBNET lookup main"; do
+        ip rule del to "$SUBNET" table main pref $((PREF_ID - 1)) 2>/dev/null
     done
-    ip rule del to "$SUBNET" table "$WIFI_NIC" 2>/dev/null
+    ip rule del to "$SUBNET" table main 2>/dev/null
 
     # 恢复系统原始网络设置
     if [ -f "$ORIG_SETTINGS_FILE" ]; then
@@ -252,10 +252,10 @@ run_watchdog() {
             ip rule add from "$SUBNET" table "$TABLE_ID" pref "$PREF_ID"
         fi
 
-        if ! ip rule show | grep -q "to $SUBNET lookup $WIFI_NIC"; then
-            log_msg "检测到 ip rule 目的路由 (to $SUBNET -> Table $WIFI_NIC) 丢失，重新注入..."
-            ip rule del to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1)) 2>/dev/null
-            ip rule add to "$SUBNET" table "$WIFI_NIC" pref $((PREF_ID - 1))
+        if ! ip rule show | grep -q "to $SUBNET lookup main"; then
+            log_msg "检测到 ip rule 目的路由 (to $SUBNET -> Table main) 丢失，重新注入..."
+            ip rule del to "$SUBNET" table main pref $((PREF_ID - 1)) 2>/dev/null
+            ip rule add to "$SUBNET" table main pref $((PREF_ID - 1))
         fi
 
         sleep 5
@@ -283,7 +283,7 @@ case "$1" in
 
         # 配置并注入规则
         apply_rules
- 
+
         # 启动后台守护进程 (通过 trap 忽略 HUP，通过 exec 保持 PID 一致)
         (trap '' HUP; exec sh "$0" watchdog < /dev/null >> "$LOG_FILE" 2>&1) &
         echo $! > "$DAEMON_PID_FILE"
@@ -365,7 +365,7 @@ case "$1" in
             daemon_pid=$(cat "$DAEMON_PID_FILE")
         fi
 
-        # 获取活动客户端列表 (仅包含有实际转发流量的 IPv4 客户端)
+        # 获取活动客户端列表 (仅包含有实际转发流量 of the IPv4 客户端)
         iptables -N gateway_FORWARD 2>/dev/null
         if ! iptables -C FORWARD -i "$WIFI_NIC" -j gateway_FORWARD >/dev/null 2>&1; then
             iptables -I FORWARD 1 -i "$WIFI_NIC" -j gateway_FORWARD
