@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Android 透明网关控制面板</title>
+    <title>Android 双模网关及代理控制面板</title>
     <!-- 引入 Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <!-- 引入 Font Awesome 图标 -->
@@ -275,6 +275,48 @@
             box-shadow: none !important;
         }
 
+        /* 模式选择控制 */
+        .mode-selector {
+            display: flex;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid var(--panel-border);
+            margin-bottom: 1.2rem;
+            width: 100%;
+            max-width: 550px;
+            gap: 4px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: var(--font-main);
+            font-size: 0.9rem;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .mode-btn.active {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: 0 4px 12px var(--primary-glow);
+        }
+
+        .file-name-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: normal;
+            display: inline-block;
+        }
+
         /* 核心网卡布局 */
         .info-grid {
             display: grid;
@@ -436,6 +478,36 @@
                 font-size: 0.8rem;
                 padding: 0.8rem;
             }
+            .mode-selector {
+                flex-direction: column;
+                max-width: none;
+            }
+            .mode-btn {
+                white-space: normal;
+                padding: 0.6rem 1rem;
+            }
+            .save-card {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                text-align: center;
+                gap: 0.8rem !important;
+            }
+            .save-card span {
+                text-align: left;
+            }
+            .file-name-label {
+                display: block;
+                margin-left: 1.6rem;
+                margin-top: 0.15rem;
+                font-family: monospace;
+                opacity: 0.7;
+                font-size: 0.7rem;
+            }
+            .section-header .btn {
+                width: auto;
+                font-size: 0.8rem;
+                padding: 0.3rem 0.8rem;
+            }
         }
 
         .section-card {
@@ -521,7 +593,7 @@
             font-size: 0.9rem;
         }
 
-        /* 命令行日志终端终端效果 */
+        /* 命令行日志终端效果 */
         .terminal-box {
             background: #04060a;
             border: 1px solid rgba(255, 255, 255, 0.05);
@@ -537,7 +609,7 @@
             box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8);
         }
 
-        /* 输入框与开关高级样式 */
+        /* 输入框与开关样式 */
         .form-input {
             background: rgba(0, 0, 0, 0.25);
             border: 1px solid var(--panel-border);
@@ -678,7 +750,7 @@
     <header>
         <div class="logo-area">
             <i class="fa-solid fa-route"></i>
-            <h1>透明网关控制面板</h1>
+            <h1>双模网关控制面板</h1>
         </div>
         <div class="system-time" id="system-time">--:--:--</div>
     </header>
@@ -687,6 +759,16 @@
         <!-- 核心状态卡片 -->
         <div class="hero-status-card" id="hero-card">
             <div class="hero-info">
+                <!-- 模式切换选择器 -->
+                <div class="mode-selector">
+                    <button id="mode-nat-btn" class="mode-btn active" onclick="setMode('nat')">
+                        <i class="fa-solid fa-network-wired"></i> 路由网关模式 (NAT)
+                    </button>
+                    <button id="mode-proxy-btn" class="mode-btn" onclick="setMode('proxy')">
+                        <i class="fa-solid fa-server"></i> 代理服务模式 (SOCKS5/HTTP)
+                    </button>
+                </div>
+                
                 <h2>透明转发路由</h2>
                 <div style="display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap;">
                     <div class="status-badge" id="status-badge">
@@ -720,7 +802,7 @@
                 <div class="card-header">
                     <div class="card-title">
                         <i class="fa-solid fa-wifi"></i>
-                        <span>Wi-Fi 入站接口</span>
+                        <span>Wi-Fi 局域网卡</span>
                     </div>
                     <span class="card-badge" id="wifi-nic-name">wlan0</span>
                 </div>
@@ -739,109 +821,194 @@
                 <div class="card-header">
                     <div class="card-title">
                         <i class="fa-solid fa-tower-cell"></i>
-                        <span>5G 蜂窝出站接口</span>
+                        <span>5G 蜂窝接口</span>
                     </div>
                     <span class="card-badge" id="cell-nic-name">rmnet_data0</span>
                 </div>
                 <div class="info-row">
-                    <span class="info-label">外网 IP</span>
+                    <span class="info-label">内网 IP</span>
                     <span class="info-val" id="cell-ip">---</span>
                 </div>
                 <div class="info-row">
-                    <span class="info-label">策略路由表</span>
-                    <span class="info-val highlight-green" id="route-table-id">---</span>
+                    <span class="info-label">公网出口 IP</span>
+                    <span class="info-val highlight-blue" id="cell-public-ip">未检测</span>
                 </div>
             </div>
 
-            <!-- 内核状态 -->
+            <!-- 内核/服务状态 -->
             <div class="info-card">
                 <div class="card-header">
                     <div class="card-title">
                         <i class="fa-solid fa-gears"></i>
-                        <span>内核协议栈</span>
+                        <span>服务状态监控</span>
                     </div>
-                    <span class="card-badge">Kernel</span>
+                    <span class="card-badge">Status</span>
                 </div>
                 <div class="info-row">
-                    <span class="info-label">IP 转发 (ip_forward)</span>
-                    <span class="info-val" id="ip-forward-status">---</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-label">规则校验 (NAT & Rule)</span>
+                    <span class="info-label">出站策略校验</span>
                     <span class="info-val" id="rules-check-status">---</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">DDNS 域名状态</span>
+                    <span class="info-val highlight-green" id="ddns-status-label">未启用</span>
+                </div>
+            </div>
+
+            <!-- 代理流量统计卡片 (仅代理模式可见) -->
+            <div class="info-card" id="proxy-stats-card" style="display: none; border-color: rgba(16, 185, 129, 0.15);">
+                <div class="card-header">
+                    <div class="card-title" style="color: var(--success);">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>代理流量统计</span>
+                    </div>
+                    <span class="card-badge">Traffic</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">本次累计流量</span>
+                    <span class="info-val" id="cumulative-traffic" style="font-weight: 800; color: #fff;">0.00 MB</span>
                 </div>
             </div>
         </div>
 
-        <!-- 高级设置卡片 -->
-        <div class="info-card" style="grid-column: 1 / -1; max-width: none; gap: 1.2rem;">
-            <div class="card-header">
-                <div class="card-title">
-                    <i class="fa-solid fa-sliders"></i>
-                    <span>网关高级控制参数</span>
-                </div>
-                <span class="card-badge">Persistent Config</span>
-            </div>
+        <!-- 设置卡片网格 -->
+        <div class="info-grid" id="settings-grid">
             
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2rem;">
-                <!-- 开关组 -->
-                <div style="display: flex; flex-direction: column; gap: 1rem;">
-                    <h4 style="font-size: 0.95rem; color: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.4rem;">策略控制开关</h4>
-                    
+            <!-- Card 1: 网卡与共存设置 -->
+            <div class="info-card" id="nat-settings-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-network-wired"></i>
+                        <span>网卡与双网络高级设置</span>
+                    </div>
+                    <span class="card-badge">Coexist</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.8rem;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
                         <div>
-                            <div style="font-size: 0.9rem; font-weight: 600;">保持移动数据并发常驻</div>
-                            <div style="font-size: 0.75rem; color: var(--text-muted);">Wi-Fi 连通时强制使 5G 保持获取 IP 状态</div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">保持移动数据常驻</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Wi-Fi 连接时强制使 5G 保持常开获取 IP</div>
                         </div>
                         <label class="switch-container">
                             <input type="checkbox" id="setting-force-data">
                             <span class="slider"></span>
                         </label>
                     </div>
-
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
                         <div>
-                            <div style="font-size: 0.9rem; font-weight: 600;">禁用 Captive Portal 检测</div>
-                            <div style="font-size: 0.75rem; color: var(--text-muted);">防止手机因连上未登录/无外网的 Wi-Fi 而自动断连</div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">禁用 Captive Portal</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">防止未登录 Wi-Fi 被手机自动断开</div>
                         </div>
                         <label class="switch-container">
                             <input type="checkbox" id="setting-disable-portal">
                             <span class="slider"></span>
                         </label>
                     </div>
-                </div>
-
-                <!-- 手动覆盖项 -->
-                <div style="display: flex; flex-direction: column; gap: 0.7rem;">
-                    <h4 style="font-size: 0.95rem; color: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.4rem;">手动覆盖参数 (留空则自动检测)</h4>
-                    
-                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网口</span>
-                        <input type="text" id="setting-wifi-nic" class="form-input" placeholder="例如 wlan0">
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">5G网卡口</span>
-                        <input type="text" id="setting-cell-nic" class="form-input" placeholder="例如 rmnet_data4">
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">5G路由表ID</span>
-                        <input type="text" id="setting-table-id" class="form-input" placeholder="例如 rmnet_data4">
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 0.5rem;">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网段</span>
-                        <input type="text" id="setting-subnet" class="form-input" placeholder="例如 192.168.1.0/24">
+                    <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                        <div style="display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">局域网网口</span>
+                            <input type="text" id="setting-wifi-nic" class="form-input" placeholder="自动识别 (如 wlan0)">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">蜂窝网口</span>
+                            <input type="text" id="setting-cell-nic" class="form-input" placeholder="自动识别 (如 rmnet_data4)">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">路由表ID</span>
+                            <input type="text" id="setting-table-id" class="form-input" placeholder="自动选择 (如 1017)">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">内网网段</span>
+                            <input type="text" id="setting-subnet" class="form-input" placeholder="自动生成 (如 192.168.1.0/24)">
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
-                <button class="btn btn-start" style="padding: 0.6rem 1.6rem; font-size: 0.9rem;" onclick="saveSettings()">
-                    <i class="fa-solid fa-floppy-disk"></i> 保存并热重载配置
-                </button>
+            <!-- Card 2: 代理服务端口与认证 -->
+            <div class="info-card" id="proxy-config-card" style="display: none; border-color: rgba(59, 130, 246, 0.15);">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-server"></i>
+                        <span>SOCKS5 / HTTP 代理设置</span>
+                    </div>
+                    <span class="card-badge">Proxy Config</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                    <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">SOCKS5 端口</span>
+                        <input type="number" id="setting-socks-port" class="form-input" placeholder="默认 1080">
+                    </div>
+                    <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">HTTP 端口</span>
+                        <input type="number" id="setting-http-port" class="form-input" placeholder="默认 8087">
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.2rem;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">启用访问控制验证</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">为 SOCKS5/HTTP 强制加密保护</div>
+                        </div>
+                        <label class="switch-container">
+                            <input type="checkbox" id="setting-proxy-auth" onchange="toggleProxyAuthFields()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="proxy-auth-fields" style="display: none; flex-direction: column; gap: 0.5rem;">
+                        <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">验证用户名</span>
+                            <input type="text" id="setting-proxy-user" class="form-input" placeholder="留空关闭验证">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">验证密码</span>
+                            <input type="password" id="setting-proxy-pass" class="form-input" placeholder="密码">
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Card 3: Cloudflare DDNS 域名同步 -->
+            <div class="info-card" id="ddns-config-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-cloud"></i>
+                        <span>Cloudflare DDNS</span>
+                    </div>
+                    <span class="card-badge">DDNS Config</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: 600;">启动解析自动同步</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">将 5G 公网 IP 绑定蜂窝接口同步至 Cloudflare</div>
+                        </div>
+                        <label class="switch-container">
+                            <input type="checkbox" id="setting-cf-enabled" onchange="toggleDdnsFields()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="ddns-fields" style="display: none; flex-direction: column; gap: 0.5rem;">
+                        <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">解析域名</span>
+                            <input type="text" id="setting-cf-domain" class="form-input" placeholder="如 vpn.example.com">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">Zone ID</span>
+                            <input type="text" id="setting-cf-zone-id" class="form-input" placeholder="区域 ID">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">API Token</span>
+                            <input type="password" id="setting-cf-token" class="form-input" placeholder="账户 API 密钥 / Token">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 保存参数卡片 -->
+        <div class="info-card save-card" style="margin-top: -1rem; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; max-width: none;">
+            <span style="font-size: 0.8rem; color: var(--text-muted);"><i class="fa-solid fa-circle-info"></i> 保存参数会自动重载后台守护进程和 sing-box 服务</span>
+            <button class="btn btn-start" style="padding: 0.6rem 1.6rem; font-size: 0.9rem;" onclick="saveSettings()">
+                <i class="fa-solid fa-floppy-disk"></i> 保存并热重载配置
+            </button>
         </div>
 
         <!-- 底部设备列表与终端日志 -->
@@ -851,7 +1018,7 @@
                 <div class="section-header">
                     <div class="section-title">
                         <i class="fa-solid fa-network-wired"></i>
-                        <span>内网活跃客户端</span>
+                        <span>当前代理客户端列表</span>
                     </div>
                     <span class="card-badge" id="client-count-badge">0 台</span>
                 </div>
@@ -865,7 +1032,7 @@
                 <div class="section-header">
                     <div class="section-title">
                         <i class="fa-solid fa-terminal"></i>
-                        <span>网关运行日志 (gateway.log)</span>
+                        <span>运行日志 <span class="file-name-label">(gateway.log)</span></span>
                     </div>
                     <button class="btn btn-restart" style="padding: 0.3rem 0.8rem; font-size: 0.8rem; border-radius: 6px;" onclick="refreshLogs()">
                         <i class="fa-solid fa-arrows-rotate"></i> 刷新
@@ -883,12 +1050,14 @@
     </div>
 
     <footer>
-        <p>基于 Android 内核层透明网关转发工具 | <a href="https://github.com" target="_blank">文档指引</a></p>
+        <p>基于 Android 内核双网络转发与轻量化代理工具</p>
     </footer>
 
     <script>
         const API_URL = "/cgi-bin/api.sh";
         let settingsInitialized = false;
+        let activeMode = "nat"; // 默认 nat
+        let lastStatusData = null; // 缓存最近一次获取的状态
 
         // 更新头部时钟
         function updateClock() {
@@ -908,12 +1077,77 @@
             document.getElementById('loading-overlay').classList.remove('visible');
         }
 
+        // 动态隐藏/显示验证字段和 DDNS 字段
+        function toggleProxyAuthFields() {
+            const isChecked = document.getElementById('setting-proxy-auth').checked;
+            document.getElementById('proxy-auth-fields').style.display = isChecked ? 'flex' : 'none';
+        }
+
+        function toggleDdnsFields() {
+            const isChecked = document.getElementById('setting-cf-enabled').checked;
+            document.getElementById('ddns-fields').style.display = isChecked ? 'flex' : 'none';
+        }
+
+        // 格式化速度
+        function formatSpeed(bytesPerSec) {
+            if (bytesPerSec === undefined || bytesPerSec === null || isNaN(bytesPerSec)) return '0 B/s';
+            if (bytesPerSec < 1024) return bytesPerSec + ' B/s';
+            const kb = bytesPerSec / 1024;
+            if (kb < 1024) return kb.toFixed(1) + ' KB/s';
+            const mb = kb / 1024;
+            return mb.toFixed(2) + ' MB/s';
+        }
+
+        // 格式化累计流量
+        function formatTraffic(bytes) {
+            if (bytes === undefined || bytes === null || isNaN(bytes)) return '0.00 MB';
+            const mb = bytes / (1024 * 1024);
+            if (mb < 1024) return mb.toFixed(2) + ' MB';
+            const gb = mb / 1024;
+            return gb.toFixed(2) + ' GB';
+        }
+
+        // 一键手动切换模式 (修改 activeMode 并重置 DOM 展示)
+        function setMode(mode) {
+            activeMode = mode;
+            document.getElementById('mode-nat-btn').classList.toggle('active', mode === 'nat');
+            document.getElementById('mode-proxy-btn').classList.toggle('active', mode === 'proxy');
+
+            // 根据模式隐藏/显示配置组件
+            document.getElementById('proxy-config-card').style.display = mode === 'proxy' ? 'flex' : 'none';
+            document.getElementById('proxy-stats-card').style.display = mode === 'proxy' ? 'flex' : 'none';
+
+            // 更新文本
+            const h2 = document.querySelector('.hero-info h2');
+            const p = document.querySelector('.hero-info .hero-desc');
+            const btnStart = document.getElementById('btn-start');
+            const btnStop = document.getElementById('btn-stop');
+
+            if (mode === 'nat') {
+                h2.innerText = "透明转发网关 (NAT)";
+                p.innerHTML = "配置您的下游设备（PC/软路由）默认网关与 DNS 指向本手机 Wi-Fi IP。<br>数据包将在手机网络内核层直接 NAT 封包并投递至 5G 移动网络接口出站。";
+                btnStart.innerHTML = '<i class="fa-solid fa-play"></i> 启动网关';
+                btnStop.innerHTML = '<i class="fa-solid fa-stop"></i> 停止网关';
+            } else {
+                h2.innerText = "局域网代理服务 (SOCKS5/HTTP)";
+                p.innerHTML = "在手机本地启动 sing-box 代理进程，强制绑定 5G 数据出站，避开三层网段限制。<br>您可以在电脑的代理软件（Clash/NekoBox）中设置 SOCKS5/HTTP 代理指向手机内网 IP。";
+                btnStart.innerHTML = '<i class="fa-solid fa-play"></i> 启动代理';
+                btnStop.innerHTML = '<i class="fa-solid fa-stop"></i> 停止代理';
+            }
+
+            // 切换 Tab 时立即根据缓存的后台状态渲染当前 Tab 下的按钮和文本
+            if (lastStatusData) {
+                renderUI(lastStatusData);
+            }
+        }
+
         // 获取并解析状态
         async function fetchStatus() {
             try {
                 const response = await fetch(`${API_URL}?action=status`);
                 if (!response.ok) throw new Error("获取状态失败");
                 const data = await response.json();
+                lastStatusData = data; // 缓存最近一次获取的状态
                 renderUI(data);
                 
                 // 仅初始化一次设置面板值，防止用户正在输入时被覆盖
@@ -936,31 +1170,71 @@
             document.getElementById('setting-cell-nic').value = data.cell_nic_override || "";
             document.getElementById('setting-table-id').value = data.table_id_override || "";
             document.getElementById('setting-subnet').value = data.subnet_override || "";
+
+            // 新增端口与认证设置
+            document.getElementById('setting-socks-port').value = data.socks5_port || "1080";
+            document.getElementById('setting-http-port').value = data.http_port || "8087";
+            document.getElementById('setting-proxy-auth').checked = data.proxy_auth !== 0;
+            document.getElementById('setting-proxy-user').value = data.proxy_user || "";
+            document.getElementById('setting-proxy-pass').value = data.proxy_pass || "";
+
+            // 新增 Cloudflare DDNS 域名同步设置
+            document.getElementById('setting-cf-enabled').checked = data.cf_enabled !== 0;
+            document.getElementById('setting-cf-domain').value = data.cf_domain || "";
+            document.getElementById('setting-cf-zone-id').value = data.cf_zone_id || "";
+            document.getElementById('setting-cf-token').value = data.cf_token || "";
+
+            toggleProxyAuthFields();
+            toggleDdnsFields();
+
+            // 仅在首次载入时将活动模式切换到保存的模式
+            if (data.mode) {
+                setMode(data.mode);
+            }
         }
 
-        // 保存并应用配置项
-        async function saveSettings() {
+        // 提交配置字段到后台保存（通用辅助）
+        async function applyConfig() {
             const forceData = document.getElementById('setting-force-data').checked ? 1 : 0;
             const disablePortal = document.getElementById('setting-disable-portal').checked ? 1 : 0;
             
-            const wifiNic = document.getElementById('setting-wifi-nic').value.trim();
-            const cellNic = document.getElementById('setting-cell-nic').value.trim();
-            const tableId = document.getElementById('setting-table-id').value.trim();
-            const subnet = document.getElementById('setting-subnet').value.trim();
+            const wifiNic = encodeURIComponent(document.getElementById('setting-wifi-nic').value.trim());
+            const cellNic = encodeURIComponent(document.getElementById('setting-cell-nic').value.trim());
+            const tableId = encodeURIComponent(document.getElementById('setting-table-id').value.trim());
+            const subnet = encodeURIComponent(document.getElementById('setting-subnet').value.trim());
 
-            showLoading("正在写入本地配置文件，并应用系统及防火墙参数...");
+            // 代理与 Cloudflare 参数提取
+            const mode = activeMode;
+            const socksPort = document.getElementById('setting-socks-port').value.trim() || 1080;
+            const httpPort = document.getElementById('setting-http-port').value.trim() || 8087;
+            const proxyAuth = document.getElementById('setting-proxy-auth').checked ? 1 : 0;
+            const proxyUser = encodeURIComponent(document.getElementById('setting-proxy-user').value.trim());
+            const proxyPass = encodeURIComponent(document.getElementById('setting-proxy-pass').value.trim());
 
+            const cfEnabled = document.getElementById('setting-cf-enabled').checked ? 1 : 0;
+            const cfDomain = encodeURIComponent(document.getElementById('setting-cf-domain').value.trim());
+            const cfZoneId = encodeURIComponent(document.getElementById('setting-cf-zone-id').value.trim());
+            const cfToken = encodeURIComponent(document.getElementById('setting-cf-token').value.trim());
+
+            const queryParams = `action=save_settings&mode=${mode}&force_data=${forceData}&disable_portal=${disablePortal}&wifi_nic=${wifiNic}&cell_nic=${cellNic}&table_id=${tableId}&subnet=${subnet}` +
+                                `&socks5_port=${socksPort}&http_port=${httpPort}&proxy_auth=${proxyAuth}&proxy_user=${proxyUser}&proxy_pass=${proxyPass}` +
+                                `&cf_enabled=${cfEnabled}&cf_domain=${cfDomain}&cf_zone_id=${cfZoneId}&cf_token=${cfToken}`;
+            const response = await fetch(`${API_URL}?${queryParams}`);
+            if (!response.ok) throw new Error("保存配置失败");
+            const data = await response.json();
+            
+            renderUI(data);
+            initSettingsPanel(data);
+            return data;
+        }
+
+        // 保存并应用配置项 (含 UI 提示)
+        async function saveSettings() {
+            showLoading("正在写入本地配置文件，并应用服务参数...");
             try {
-                const queryParams = `action=save_settings&force_data=${forceData}&disable_portal=${disablePortal}&wifi_nic=${wifiNic}&cell_nic=${cellNic}&table_id=${tableId}&subnet=${subnet}`;
-                const response = await fetch(`${API_URL}?${queryParams}`);
-                if (!response.ok) throw new Error("保存配置失败");
-                const data = await response.json();
-                
-                renderUI(data);
-                initSettingsPanel(data);
-                
+                await applyConfig();
                 setTimeout(refreshLogs, 1000);
-                alert("配置已成功保存！网关参数已热重载。");
+                alert("配置已成功保存！后台服务已重载启动。");
             } catch (error) {
                 alert(`保存失败: ${error.message}`);
             } finally {
@@ -984,26 +1258,51 @@
 
         // 渲染 UI 状态
         function renderUI(data) {
+            if (!data) return;
             const heroCard = document.getElementById('hero-card');
-            const statusBadge = document.getElementById('status-badge');
             const statusText = document.getElementById('status-text');
             const daemonPidInfo = document.getElementById('daemon-pid-info');
             const btnStart = document.getElementById('btn-start');
             const btnStop = document.getElementById('btn-stop');
+            const btnRestart = document.getElementById('btn-restart');
 
-            // 1. 大卡片状态切换
-            if (data.active) {
+            // 判断当前选择的 Tab (activeMode) 是否是正在运行的后台模式
+            const isCurrentModeRunning = data.active && (data.mode === activeMode);
+
+            // 1. 大卡片状态与按钮切换
+            if (isCurrentModeRunning) {
                 heroCard.classList.add('active');
-                statusText.innerText = "网关运行中 (已守护)";
                 daemonPidInfo.innerText = `Daemon PID: ${data.daemon_pid}`;
                 btnStart.style.display = "none";
                 btnStop.style.display = "inline-flex";
+                btnRestart.style.display = "inline-flex";
+                
+                if (activeMode === 'proxy') {
+                    statusText.innerText = "代理服务运行中 (已守护)";
+                } else {
+                    statusText.innerText = "路由网关运行中 (已守护)";
+                }
             } else {
                 heroCard.classList.remove('active');
-                statusText.innerText = "网关已停止";
                 daemonPidInfo.innerText = "";
                 btnStart.style.display = "inline-flex";
                 btnStop.style.display = "none";
+                btnRestart.style.display = "none";
+                
+                // 如果有另一个模式正在运行，予以友好提示；否则显示已停止
+                if (data.active) {
+                    if (activeMode === 'proxy') {
+                        statusText.innerText = "代理服务已停止 (路由网关运行中)";
+                    } else {
+                        statusText.innerText = "路由网关已停止 (代理服务运行中)";
+                    }
+                } else {
+                    if (activeMode === 'proxy') {
+                        statusText.innerText = "代理服务已停止";
+                    } else {
+                        statusText.innerText = "路由网关已停止";
+                    }
+                }
             }
 
             // 2. 填充网卡详情
@@ -1013,27 +1312,29 @@
 
             document.getElementById('cell-nic-name').innerText = data.cell_nic || '---';
             document.getElementById('cell-ip').innerText = data.cell_ip || '---';
-            document.getElementById('route-table-id').innerText = data.table_id || '---';
+            document.getElementById('cell-public-ip').innerText = data.cell_public_ip || '未检测';
 
-            // 3. 内核状态
-            const ipFwdVal = document.getElementById('ip-forward-status');
-            ipFwdVal.innerText = data.ip_forward === 1 ? "1 (已开启)" : "0 (已关闭)";
-            ipFwdVal.className = data.ip_forward === 1 ? "info-val highlight-green" : "info-val";
-
+            // 3. 服务状态与 DDNS 状态
             const ruleStatus = document.getElementById('rules-check-status');
             if (data.active) {
-                ruleStatus.innerText = data.rule_ok ? "校验通过 (Active)" : "配置缺失 (正在修复)";
+                ruleStatus.innerText = data.rule_ok ? "校验通过 (Active)" : "配置异常 (正在恢复)";
                 ruleStatus.className = data.rule_ok ? "info-val highlight-green" : "info-val highlight-blue";
             } else {
-                ruleStatus.innerText = "未校验";
+                ruleStatus.innerText = "已暂停";
                 ruleStatus.className = "info-val";
             }
+            document.getElementById('ddns-status-label').innerText = data.ddns_status || '未启用';
 
-            // 4. 客户端列表渲染
+            // 4. 代理流量流速统计 (仅代理模式更新数值)
+            if (data.mode === 'proxy') {
+                document.getElementById('cumulative-traffic').innerText = formatTraffic(data.cumulative_traffic);
+            }
+
+            // 5. 客户端列表渲染
             renderClientList(data.clients);
         }
 
-        // 渲染活跃客户端列表 (直接显示实际代理设备的 IP)
+        // 渲染活跃客户端列表
         function renderClientList(clients) {
             const listContainer = document.getElementById('client-list');
             listContainer.innerHTML = '';
@@ -1043,7 +1344,7 @@
                 document.getElementById('client-count-badge').innerText = '0 台';
             } else {
                 document.getElementById('client-count-badge').innerText = `${clients.length} 台`;
-                clients.forEach((ip, index) => {
+                clients.forEach((ip) => {
                     const div = document.createElement('div');
                     div.className = 'client-item';
                     div.innerHTML = `
@@ -1051,7 +1352,7 @@
                             <i class="fa-solid fa-laptop"></i>
                             <span class="client-ip">${ip}</span>
                         </div>
-                        <span class="client-badge">正在代理</span>
+                        <span class="client-badge">${activeMode === 'proxy' ? '正在连接' : '正在代理'}</span>
                     `;
                     listContainer.appendChild(div);
                 });
@@ -1067,36 +1368,43 @@
             heroCard.classList.remove('active');
             statusBadge.style.background = "rgba(239, 68, 68, 0.1)";
             statusBadge.style.color = "var(--danger)";
-            statusText.innerText = "无法连接至网关服务";
+            statusText.innerText = "无法连接至网关后台";
             
             document.getElementById('wifi-ip').innerText = "---";
             document.getElementById('wifi-subnet').innerText = "---";
             document.getElementById('cell-ip').innerText = "---";
-            document.getElementById('route-table-id').innerText = "---";
-            document.getElementById('ip-forward-status').innerText = "---";
+            document.getElementById('cell-public-ip').innerText = "---";
             document.getElementById('rules-check-status').innerText = "---";
+            document.getElementById('ddns-status-label').innerText = "---";
             document.getElementById('client-count-badge').innerText = "0 台";
             document.getElementById('client-list').innerHTML = '<div class="no-clients" style="color: var(--danger);">连接失败，请确认 Busybox httpd 正在运行。</div>';
         }
 
-        // 执行网关动作 (启动/停止/重启)
+        // 执行操作
         async function triggerAction(action) {
             let actionText = "";
-            if (action === 'start') actionText = "正在识别网卡并注入 NAT 路由规则...";
-            if (action === 'stop') actionText = "正在拆除路由表，清理 iptables 防火墙...";
-            if (action === 'restart') actionText = "正在重新载入网关核心参数...";
+            if (action === 'start') {
+                actionText = activeMode === 'proxy' ? "正在拉起 sing-box 代理进程，绑定 5G 数据出口..." : "正在识别网卡并注入 NAT 转发规则...";
+            }
+            if (action === 'stop') {
+                actionText = activeMode === 'proxy' ? "正在终止代理进程..." : "正在拆除路由表，清理 iptables 防火墙...";
+            }
+            if (action === 'restart') {
+                actionText = "正在重启网关/代理守护服务...";
+            }
 
             showLoading(actionText);
 
             try {
+                if (action === 'start') {
+                    // 启动时自动将当前 UI 选择的运行模式及参数保存至配置文件
+                    await applyConfig();
+                }
                 const response = await fetch(`${API_URL}?action=${action}`);
                 if (!response.ok) throw new Error("指令执行失败");
                 const data = await response.json();
                 
-                // 渲染最新 UI
                 renderUI(data);
-                
-                // 稍加延迟刷新日志
                 setTimeout(refreshLogs, 500);
             } catch (error) {
                 alert(`执行操作失败: ${error.message}`);
@@ -1105,9 +1413,8 @@
             }
         }
 
-        // 轮询核心逻辑
+        // 轮询逻辑
         function startPolling() {
-            // 首次拉取
             fetchStatus();
             refreshLogs();
 

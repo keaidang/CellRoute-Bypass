@@ -7,6 +7,7 @@ ui_print "- 设置脚本可执行权限..."
 chmod +x "$MODPATH/gateway.sh"
 chmod +x "$MODPATH/service.sh"
 chmod +x "$MODPATH/uninstall.sh"
+chmod +x "$MODPATH/bin/sing-box"
 chmod +x "$MODPATH/webui/cgi-bin/api.sh"
 
 ui_print "- 安装成功！"
