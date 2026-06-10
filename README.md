@@ -8,11 +8,8 @@
 
 ---
 
-## 💡 开源推荐名称与项目短介绍
+<img width="2548" height="1159" alt="image" src="https://github.com/user-attachments/assets/e0f77285-7a6c-4cda-a33a-249cf86e5f5e" />
 
-*   **推荐开源名称**：`CellRoute-Bypass` 或 `AndroGateway`
-*   **项目短介绍 (Short Description)**：
-    > 🚀 一键将 Root 后的 Android 手机转化为 5G 旁路网关与局域网代理服务器。支持 NAT 路由/代理双模热切换、内置 Web 可视化面板、客户端流量精细统计与 Cloudflare DDNS 局域网 IP 自动同步。适用于规避局域网三层隔离、高效共享 5G 蜂窝网络等场景。
 
 ---
 
